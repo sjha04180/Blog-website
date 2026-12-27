@@ -1,11 +1,24 @@
 const express = require('express');
 const router = express.Router();
 const Post = require('../models/Post');
-const User = require('../models/User');;
+const User = require('../models/User');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
-const adminLayout = "../views/layouts/admin"
-const jwtSecret = process.env.JWT_SECRET;
+const adminLayout = 'layouts/admin';
+
+const getJwtSecret = () => {
+    const secret = process.env.JWT_SECRET;
+    if (!secret) {
+        throw new Error('JWT_SECRET environment variable is not set');
+    }
+    return secret;
+};
+
+const getCookieOptions = () => ({
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL)
+});
 
 /**
  * 
@@ -20,7 +33,7 @@ const authMiddleware = (req, res, next) => {
     }
 
     try {
-        const decoded = jwt.verify(token, jwtSecret);
+        const decoded = jwt.verify(token, getJwtSecret());
         req.userId = decoded.userId;
         next();
     } catch (error) {
@@ -34,7 +47,7 @@ const authMiddleware = (req, res, next) => {
  * Admin - Login Page
  */
 
-router.get('/admin', async (req, res) => {
+router.get('/admin', async (req, res, next) => {
     try {
         const locals = {
             title: "Admin",
@@ -43,7 +56,7 @@ router.get('/admin', async (req, res) => {
 
         res.render('admin/index', { locals, layout: adminLayout });
     } catch (error) {
-        console.log(error);
+        next(error);
     }
 });
 
@@ -52,7 +65,7 @@ router.get('/admin', async (req, res) => {
  * Admin - Check Login
  */
 
-router.post('/admin', async (req, res) => {
+router.post('/admin', async (req, res, next) => {
     try {
         const { username, password } = req.body;
 
@@ -66,12 +79,12 @@ router.post('/admin', async (req, res) => {
             return res.status(401).json({ message: 'Invalid credentials' })
         }
 
-        const token = jwt.sign({ userId: user._id }, jwtSecret);
-        res.cookie('token', token, { httpOnly: true });
+        const token = jwt.sign({ userId: user._id }, getJwtSecret());
+        res.cookie('token', token, getCookieOptions());
 
-        res.redirect('dashboard');
+        res.redirect('/dashboard');
     } catch (error) {
-        console.log(error);
+        next(error);
     }
 
 });
@@ -81,7 +94,7 @@ router.post('/admin', async (req, res) => {
  * Admin - Dashboard
  */
 
-router.get('/dashboard', authMiddleware, async (req, res) => {
+router.get('/dashboard', authMiddleware, async (req, res, next) => {
     try {
         const locals = {
             title: "Dashboard",
@@ -89,7 +102,7 @@ router.get('/dashboard', authMiddleware, async (req, res) => {
         }
 
         let perPage = 10;
-        let page = req.query.page || 1;
+        let page = parseInt(req.query.page, 10) || 1;
 
         const data = await Post.aggregate([{ $sort: { createdAt: -1 } }])
             .skip(perPage * page - perPage)
@@ -97,7 +110,7 @@ router.get('/dashboard', authMiddleware, async (req, res) => {
             .exec()
 
         const count = await Post.countDocuments();
-        const nextPage = parseInt(page) + 1;
+        const nextPage = page + 1;
         const hasNextPage = nextPage <= Math.ceil(count / perPage)
 
 
@@ -112,7 +125,7 @@ router.get('/dashboard', authMiddleware, async (req, res) => {
         });
 
     } catch (error) {
-        console.log(error);
+        next(error);
     }
 
 
@@ -123,21 +136,20 @@ router.get('/dashboard', authMiddleware, async (req, res) => {
  * Admin - Create New Post
  */
 
-router.get('/add-post', authMiddleware, async (req, res) => {
+router.get('/add-post', authMiddleware, async (req, res, next) => {
     try {
         const locals = {
             title: 'Add Post',
             description: 'Simple Blog created with NodeJs, Express & MongoDb.'
         }
 
-        const data = await Post.find();
         res.render('admin/add-post', {
             locals,
             layout: adminLayout
         });
 
     } catch (error) {
-        console.log(error);
+        next(error);
     }
 
 });
@@ -147,22 +159,17 @@ router.get('/add-post', authMiddleware, async (req, res) => {
  * Admin - Create New Post
  */
 
-router.post('/add-post', authMiddleware, async (req, res) => {
+router.post('/add-post', authMiddleware, async (req, res, next) => {
     try {
-        try {
-            const newPost = new Post({
-                title: req.body.title,
-                body: req.body.body
-            });
+        const newPost = new Post({
+            title: req.body.title,
+            body: req.body.body
+        });
 
-            await Post.create(newPost);
-            res.redirect('/dashboard')
-        } catch (error) {
-            console.log(error);
-        }
-
+        await Post.create(newPost);
+        res.redirect('/dashboard');
     } catch (error) {
-        console.log(error);
+        next(error);
     }
 });
 
@@ -171,7 +178,7 @@ router.post('/add-post', authMiddleware, async (req, res) => {
  * Admin - Edit Post
  */
 
-router.get('/edit-post/:id', authMiddleware, async (req, res) => {
+router.get('/edit-post/:id', authMiddleware, async (req, res, next) => {
     try {
 
         const locals = {
@@ -179,15 +186,18 @@ router.get('/edit-post/:id', authMiddleware, async (req, res) => {
             description: 'Simple Blog created with NodeJs, Express & MongoDb.'
         }
 
-       const data = await Post.findOne({_id: req.params.id});
-    
-      res.render('admin/edit-post',{
-        locals,
-        data,
-        layout: adminLayout
-      })
+        const data = await Post.findOne({ _id: req.params.id });
+        if (!data) {
+            return res.status(404).send('Post not found');
+        }
+
+        res.render('admin/edit-post', {
+            locals,
+            data,
+            layout: adminLayout
+        });
     } catch (error) {
-        console.log(error);
+        next(error);
     }
 
 });
@@ -197,16 +207,16 @@ router.get('/edit-post/:id', authMiddleware, async (req, res) => {
  * Admin - Edit Post
  */
 
-router.put('/edit-post/:id', authMiddleware, async (req, res) => {
+router.put('/edit-post/:id', authMiddleware, async (req, res, next) => {
     try {
-       await Post.findByIdAndUpdate(req.params.id, {
-        title: req.body.title,
-        body: req.body.body,
-        updatedAt: Date.now()
-       })
-       res.redirect(`/post/${req.params.id}`)
+        await Post.findByIdAndUpdate(req.params.id, {
+            title: req.body.title,
+            body: req.body.body,
+            updatedAt: Date.now()
+        });
+        res.redirect(`/post/${req.params.id}`);
     } catch (error) {
-        console.log(error);
+        next(error);
     }
 
 });
@@ -216,24 +226,22 @@ router.put('/edit-post/:id', authMiddleware, async (req, res) => {
  * Admin - Register
  */
 
-router.post('/register', async (req, res) => {
+router.post('/register', async (req, res, next) => {
     try {
-        const { username, password } = req.body
-        const hashedPassword = await bcrypt.hash(password, 10)
+        const { username, password } = req.body;
+        const hashedPassword = await bcrypt.hash(password, 10);
 
         try {
             const user = await User.create({ username, password: hashedPassword });
-            res.status(201).json({ message: 'User Created', user });
+            return res.status(201).json({ message: 'User Created', user });
         } catch (error) {
             if (error.code === 11000) {
-                res.status(409).json({ message: 'User already in use' });
+                return res.status(409).json({ message: 'User already in use' });
             }
-            res.status(500).json({ message: 'Internal server error' });
+            return res.status(500).json({ message: 'Internal server error' });
         }
-
-
     } catch (error) {
-        console.log(error);
+        next(error);
     }
 
 });
@@ -243,12 +251,12 @@ router.post('/register', async (req, res) => {
  * Admin - Delete Post
  */
 
-router.delete('/delete-post/:id', authMiddleware, async (req, res) => {
+router.delete('/delete-post/:id', authMiddleware, async (req, res, next) => {
     try {
-       await Post.deleteOne({ _id: req.params.id });
-       res.redirect(`/dashboard`)
+        await Post.deleteOne({ _id: req.params.id });
+        res.redirect('/dashboard');
     } catch (error) {
-        console.log(error);
+        next(error);
     }
 
 });
@@ -259,8 +267,8 @@ router.delete('/delete-post/:id', authMiddleware, async (req, res) => {
  */
 
 router.get('/logout', (req, res) => {
-  res.clearCookie('token');
-  res.redirect('/');
+    res.clearCookie('token', getCookieOptions());
+    res.redirect('/');
 
 });
 

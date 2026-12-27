@@ -5,14 +5,14 @@ const Post = require('../models/Post')
  * GET
  * HOME
  */
-router.get('', async (req, res) => {
+router.get('', async (req, res, next) => {
   try {
     const locals = {
       title: "NodeJS Blog",
       desc: "Simple Blog created with NodeJS, Express & MongoDb."
     }
     let perPage = 10;
-    let page = req.query.page || 1;
+    let page = parseInt(req.query.page, 10) || 1;
 
     const data = await Post.aggregate([{ $sort: { createdAt: -1 } }])
       .skip(perPage * page - perPage)
@@ -20,7 +20,7 @@ router.get('', async (req, res) => {
       .exec()
 
     const count = await Post.countDocuments();
-    const nextPage = parseInt(page) + 1;
+    const nextPage = page + 1;
     const hasNextPage = nextPage <= Math.ceil(count / perPage)
 
     res.render('index', {
@@ -32,8 +32,7 @@ router.get('', async (req, res) => {
     })
 
   } catch (err) {
-    console.log(err);
-
+    next(err);
   }
 
 });
@@ -43,12 +42,15 @@ router.get('', async (req, res) => {
  * POST
  */
 
-router.get('/post/:id', async (req, res) => {
+router.get('/post/:id', async (req, res, next) => {
   try {
 
     let slug = req.params.id;
 
     const data = await Post.findById({ _id: slug });
+    if (!data) {
+      return res.status(404).send('Post not found');
+    }
 
     const locals = {
       title: data.title,
@@ -58,7 +60,7 @@ router.get('/post/:id', async (req, res) => {
     res.render('post', { locals, data, currentRoute: '/' })
 
   } catch (err) {
-    console.log(err);
+    next(err);
   }
 
 });
@@ -68,14 +70,14 @@ router.get('/post/:id', async (req, res) => {
  * Post - searchTerm
  */
 
-router.post('/search', async (req, res) => {
+router.post('/search', async (req, res, next) => {
   try {
     const locals = {
       title: "Search",
       description: "Simple blog created with nodejs, express & mongodb."
     }
 
-    let searchTerm = req.body.searchTerm;
+    let searchTerm = req.body.searchTerm || '';
     const searchNoSpecialTerm = searchTerm.replace(/[^a-zA-Z0-9]/g, "")
 
     const data = await Post.find({
@@ -92,7 +94,7 @@ router.post('/search', async (req, res) => {
     });
 
   } catch (err) {
-    console.log(err);
+    next(err);
   }
 
 });
