@@ -1,7 +1,5 @@
 # 🌐 Node.js Blog Website
 
-Deployment: (https://blog-website-eutw.onrender.com)
-
 A full-stack blog application built using **Node.js**, **Express**, **MongoDB Atlas**, and **EJS**. This project is based on [The Net Ninja’s YouTube tutorial series](https://youtube.com/playlist?list=PL4cUxeGkcC9hAJ-ARcYq_z6lDZV7kT1xD) and extended with features like authentication, cookie handling, theme switching, and more.
 
 ---

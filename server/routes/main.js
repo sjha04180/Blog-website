@@ -1,7 +1,6 @@
 const express = require('express')
 const router = express.Router()
 const Post = require('../models/Post')
-
 /**
  * GET
  * HOME
@@ -40,7 +39,7 @@ router.get('', async (req, res) => {
 });
 
 /**
- * GET
+ * GET this is for showing the content of post when any post is clicked on the home page
  * POST
  */
 

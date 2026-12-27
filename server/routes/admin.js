@@ -49,7 +49,7 @@ router.get('/admin', async (req, res) => {
 
 /**
  * POST
- * Admin - Check LOgin
+ * Admin - Check Login
  */
 
 router.post('/admin', async (req, res) => {
@@ -168,7 +168,7 @@ router.post('/add-post', authMiddleware, async (req, res) => {
 
 /**
  * GET
- * Admin - Create New Post
+ * Admin - Edit Post
  */
 
 router.get('/edit-post/:id', authMiddleware, async (req, res) => {
@@ -194,7 +194,7 @@ router.get('/edit-post/:id', authMiddleware, async (req, res) => {
 
 /**
  * PUT
- * Admin - Create New Post
+ * Admin - Edit Post
  */
 
 router.put('/edit-post/:id', authMiddleware, async (req, res) => {
